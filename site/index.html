@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LOOK.CO — Store Management</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+</head>
+<body>
+
+  <!-- LOGIN VIEW -->
+  <div id="auth-view" class="auth-wrap">
+    <div class="auth-card">
+      <h1 class="brand-title">LOOK.CO</h1>
+      <p class="brand-sub">Eyewear Inventory &amp; Accounts (Nepal)</p>
+
+      <div id="supabase-setup-box" class="hidden" style="margin-bottom: 18px; padding: 12px; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;">
+        <div style="font-size: 12px; font-weight: 700; margin-bottom: 8px;">Connect Supabase</div>
+        <div class="form-group">
+          <label for="cfg-url">Project URL</label>
+          <input id="cfg-url" type="text" placeholder="https://xyzcompany.supabase.co" />
+        </div>
+        <div class="form-group" style="margin-bottom: 8px;">
+          <label for="cfg-key">Publishable (anon) Key</label>
+          <input id="cfg-key" type="text" placeholder="eyJ..." />
+        </div>
+        <button id="save-cfg-btn" type="button" class="btn btn-sm" style="width: 100%;">Save Connection</button>
+      </div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-email">Email</label>
+          <input id="login-email" type="email" required autocomplete="username" placeholder="owner@lookco.com" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 6px;">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP VIEW -->
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="topbar-brand">LOOK.CO</span>
+        <span class="topbar-date" id="nepal-date-badge"></span>
+      </div>
+      <div class="topbar-right">
+        <span class="user-email" id="current-user-email"></span>
+        <button id="logout-btn" class="btn btn-sm btn-ghost-light" type="button">Sign Out</button>
+      </div>
+    </header>
+
+    <nav class="nav-tabs" aria-label="Primary">
+      <button class="nav-tab active" data-screen="dashboard">Dashboard</button>
+      <button class="nav-tab" data-screen="products">Products</button>
+      <button class="nav-tab" data-screen="purchases">Purchases</button>
+      <button class="nav-tab" data-screen="sales">Sales</button>
+      <button class="nav-tab" data-screen="expenses">Expenses</button>
+      <button class="nav-tab" data-screen="drawings">Drawings</button>
+    </nav>
+
+    <main class="container">
+      <!-- 1. DASHBOARD -->
+      <section id="screen-dashboard" class="screen">
+        <div class="screen-header">
+          <h2 class="screen-title">Dashboard</h2>
+        </div>
+
+        <div class="filter-bar">
+          <button class="pill-btn active" data-range="today">Today</button>
+          <button class="pill-btn" data-range="month">This Month</button>
+          <button class="pill-btn" data-range="all">All Time</button>
+          <button class="pill-btn" data-range="custom">Date Range</button>
+          <div id="custom-date-inputs" class="hidden" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+            <input type="date" id="dash-start" />
+            <span style="font-size: 12px; color: var(--muted);">to</span>
+            <input type="date" id="dash-end" />
+            <button id="dash-apply-btn" class="btn btn-sm btn-primary" type="button">Apply</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="kpi-grid"></div>
+
+        <div class="screen-header" style="margin-top: 8px;">
+          <h3 style="margin: 0; font-size: 16px;">Low Stock Alerts</h3>
+          <button id="export-lowstock-csv" class="btn btn-sm" type="button">Export CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Brand &amp; Model</th>
+                <th>Type</th>
+                <th class="num">Qty</th>
+                <th class="num">Low Level</th>
+                <th class="num">Cost (Rs.)</th>
+              </tr>
+            </thead>
+            <tbody id="low-stock-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 2. PRODUCTS -->
+      <section id="screen-products" class="screen hidden">
+        <div class="screen-header">
+          <h2 class="screen-title">Products</h2>
+          <div class="actions-row">
+            <input type="text" id="product-search" class="search-input" placeholder="Search code, brand, model..." />
+            <button id="export-products-csv" class="btn" type="button">Export CSV</button>
+            <button id="add-product-btn" class="btn btn-primary" type="button">+ Add Product</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Brand</th>
+                <th>Model</th>
+                <th>Type</th>
+                <th>Origin</th>
+                <th>Quality</th>
+                <th class="num">Cost Price</th>
+                <th class="num">Selling Price</th>
+                <th class="num">Opening</th>
+                <th class="num">Qty</th>
+                <th class="num">Low Level</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="products-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 3. PURCHASES -->
+      <section id="screen-purchases" class="screen hidden">
+        <div class="screen-header">
+          <h2 class="screen-title">Purchases</h2>
+          <div class="actions-row">
+            <button id="export-purchases-csv" class="btn" type="button">Export CSV</button>
+            <button id="add-purchase-btn" class="btn btn-primary" type="button">+ Add Purchase</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Supplier</th>
+                <th>Product</th>
+                <th class="num">Qty</th>
+                <th class="num">Unit Cost</th>
+                <th class="num">Total Cost</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="purchases-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 4. SALES -->
+      <section id="screen-sales" class="screen hidden">
+        <div class="screen-header">
+          <h2 class="screen-title">Sales</h2>
+          <div class="actions-row">
+            <button id="export-sales-csv" class="btn" type="button">Export CSV</button>
+            <button id="add-sale-btn" class="btn btn-primary" type="button">+ Add Sale</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Product</th>
+                <th class="num">Qty</th>
+                <th class="num">Selling Price</th>
+                <th class="num">Discount</th>
+                <th class="num">Net Sale</th>
+                <th class="num">Cost (COGS)</th>
+                <th class="num">Gross Profit</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="sales-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 5. EXPENSES -->
+      <section id="screen-expenses" class="screen hidden">
+        <div class="screen-header">
+          <h2 class="screen-title">Expenses</h2>
+          <div class="actions-row">
+            <button id="export-expenses-csv" class="btn" type="button">Export CSV</button>
+            <button id="add-expense-btn" class="btn btn-primary" type="button">+ Add Expense</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Category</th>
+                <th class="num">Amount</th>
+                <th>Note</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="expenses-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 6. DRAWINGS -->
+      <section id="screen-drawings" class="screen hidden">
+        <div class="screen-header">
+          <h2 class="screen-title">Drawings</h2>
+          <div class="actions-row">
+            <button id="export-drawings-csv" class="btn" type="button">Export CSV</button>
+            <button id="add-drawing-btn" class="btn btn-primary" type="button">+ Add Drawing</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Product / Details</th>
+                <th class="num">Qty</th>
+                <th class="num">Value (Rs.)</th>
+                <th>Note</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="drawings-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- SHARED MODAL -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-title"></h3>
+        <button id="modal-close-btn" class="btn btn-sm" type="button">&times;</button>
+      </div>
+      <form id="modal-form">
+        <div id="modal-body"></div>
+        <div class="modal-footer">
+          <button id="modal-cancel-btn" class="btn" type="button">Cancel</button>
+          <button id="modal-save-btn" class="btn btn-primary" type="submit">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
